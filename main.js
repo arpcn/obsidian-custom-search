@@ -6583,7 +6583,19 @@ class CustomSearchPlugin extends Plugin {
 
         const searchResult = await this.searchInFiles(patternsForSearch, contentRegex, highlightRegexForContent);
 
-        if (searchResult === null) return false;
+        // 如果未找到任何匹配文件，依然保存這次的搜索條件到歷史記錄，並更新側邊欄為 0 結果
+        if (searchResult === null) {
+            let emptyStatsText = rangeDisplay ? `${rangeDisplay} | 文件：0` : (isPreset ? `預設 | 文件：0` : `自定義（${patternsForSearch.includePatterns.length + patternsForSearch.excludePatterns.length}個模式） | 文件：0`);
+            let emptyPatternsText = isPreset ? (Array.isArray(fileNamePatterns) ? fileNamePatterns.map(p => p.source).join('\n') : fileNamePatterns) : fileNamePatterns;
+            const view = await this.activateResultView();
+            if (view) {
+                if (!skipHistorySave) {
+                    view.markAsActiveSearch();
+                }
+                view.updateResults(searchText, [], isRegex, emptyStatsText, patternsForSearch.includePatterns, emptyPatternsText, isPreset, rangeDisplay, rangeRef, isBooleanQuery, highlightRegexForContent, enableDiacriticIgnore, enableHtmlTagIgnore);
+            }
+            return false;
+        }
         
         // 構建統計字串
         let statsText = "";
@@ -6959,9 +6971,9 @@ class CustomSearchPlugin extends Plugin {
                     originalPatterns: originalPatterns
                 };
                 
-                // 設置自定義範圍按鈕的 📌 狀態
+                // 設置自定義範圍按鈕的 📌 狀態（有 patternsText 即代表已修改）
                 if (setCustomButtonState) {
-                    setCustomButtonState(rangeRef.name, rangeType, originalPatternsText);
+                    setCustomButtonState(rangeRef.name, rangeType, originalPatternsText, Boolean(rangeRef.patternsText));
                 }
                 
                 // 更新高亮狀態
@@ -7116,8 +7128,8 @@ class CustomSearchPlugin extends Plugin {
                             rangeType: rangeType,
                             originalPatterns: patternsArray.map(p => new RegExp(p))
                         };
-                        // 設置編輯區內容（稍後會在展開後使用）
-                        this._restorePatternsText = originalPatternsText;
+                        // 設置編輯區內容（如果有修改版的 patternsText 則優先使用，否則用原版）
+                        this._restorePatternsText = restoreRangeRef.patternsText || originalPatternsText;
                     }
                 }
             }
@@ -8096,8 +8108,8 @@ T44n1851_大乘義章\\d+\\.md
                     const isTextareaVisible = multiLineTextarea.style.display !== 'none';
                     
                     if (typeof setCustomButtonState !== 'undefined' && textareaHasValue && isTextareaVisible) {
-                        // 一切就緒，設置按鈕狀態
-                        setCustomButtonState(restoreName, restoreType, multiLineTextarea.value);
+                        // 一切就緒，設置按鈕狀態（直接根據歷史標記決定是否已修改）
+                        setCustomButtonState(restoreName, restoreType, multiLineTextarea.value, restoreRangeRef.patternsText !== null);
                         
                         // 設置 pendingRangeInfo，讓提交邏輯能識別這是組/組合
                         this.pendingRangeInfo = {
@@ -8247,12 +8259,12 @@ T44n1851_大乘義章\\d+\\.md
             };
             
             // 設置自定義範圍狀態的函數
-            const setCustomButtonState = (rangeName, rangeType, originalPatternsText) => {
+            const setCustomButtonState = (rangeName, rangeType, originalPatternsText, isModified = false) => {
                 customButtonState.active = true;
                 customButtonState.rangeName = rangeName;
                 customButtonState.rangeType = rangeType;
                 customButtonState.originalPatternsRaw = originalPatternsText;
-                customButtonState.isModified = false;
+                customButtonState.isModified = isModified;
                 updateCustomButtonState(customButtonState);
             };
             
@@ -8369,6 +8381,12 @@ T44n1851_大乘義章\\d+\\.md
             };
 
             customLeft.onclick = async () => {
+                // 先取出當前的狀態（因為 clearCustomButtonState 會把狀態清空）
+                const wasActive = customButtonState.active;
+                const activeRangeName = customButtonState.rangeName;
+                const activeRangeType = customButtonState.rangeType;
+                const currentIsModified = customButtonState.isModified;
+                
                 clearCustomButtonState(); // 清除自定義範圍按鈕的 📌 狀態
                 const finalSearchText = searchTextInput.value.trim();
                 const isBooleanQuery = booleanQueryCheckbox.checked;
@@ -8380,39 +8398,31 @@ T44n1851_大乘義章\\d+\\.md
                 await navigator.clipboard.writeText(finalSearchText);
                 if (patternTooltip) patternTooltip.remove();
 
-                // 判斷是否修改
+                // 判斷是否修改（直接沿用實時監聽的狀態標記，無需重新比對）
                 let rangeDisplay = null;
                 let rangeRef = null;
-                if (this.pendingRangeInfo) {
-                    const currentPatterns = parsePatternsToRegexArray(finalFileNamePatterns);
-                    const originalPatterns = this.pendingRangeInfo.originalPatterns;
-                    
-                    // 比較模式是否相同
-                    let isModified = false;
-                    
-                    if (originalPatterns === null) {
-                        // 從歷史恢復的情況，直接用 isModified 標誌
-                        isModified = this.pendingRangeInfo.isModified || false;
-                    } else {
-                        isModified = !this.arraysEqual(currentPatterns, originalPatterns);
-                    }
+                if (this.pendingRangeInfo || wasActive) {
+                    const rangeName = this.pendingRangeInfo ? this.pendingRangeInfo.name : activeRangeName;
+                    const rangeTypeStr = this.pendingRangeInfo ? this.pendingRangeInfo.rangeType : activeRangeType;
+                    const typeKey = this.pendingRangeInfo ? this.pendingRangeInfo.type : (rangeTypeStr === '文件組' ? 'group' : 'combination');
+                    const isModified = wasActive ? currentIsModified : (this.pendingRangeInfo.isModified || false);
                     
                     if (isModified) {
                         // 修改版：保存 patternsText 快照
                         rangeRef = { 
-                            type: this.pendingRangeInfo.type,
-                            name: this.pendingRangeInfo.name, 
+                            type: typeKey,
+                            name: rangeName, 
                             patternsText: finalFileNamePatterns 
                         };
-                        rangeDisplay = `${this.pendingRangeInfo.rangeType}：${this.pendingRangeInfo.name}（改）`;
+                        rangeDisplay = `${rangeTypeStr}：${rangeName}（改）`;
                     } else {
                         // 未修改：動態引用
                         rangeRef = { 
-                            type: this.pendingRangeInfo.type,
-                            name: this.pendingRangeInfo.name, 
+                            type: typeKey,
+                            name: rangeName, 
                             patternsText: null 
                         };
-                        rangeDisplay = `${this.pendingRangeInfo.rangeType}：${this.pendingRangeInfo.name}`;
+                        rangeDisplay = `${rangeTypeStr}：${rangeName}`;
                     }
                     this.pendingRangeInfo = null;
                 } else {
