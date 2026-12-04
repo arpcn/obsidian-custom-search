@@ -17,6 +17,21 @@ function isRegexPattern(str) {
     return /[*+?${}[\]\\]/.test(str);
 }
 
+// 在「輔助函數」區塊新增此函數
+function getSelectedText(editor) {
+    // 1. 優先獲取編輯器源碼選區（適用源碼模式或已點開的 HTML 標籤）
+    let text = editor ? editor.getSelection().trim() : "";
+    
+    // 2. 若編輯器選區為空，嘗試獲取瀏覽器 DOM 選區（適用未點開的 HTML 預覽區塊）
+    if (!text) {
+        const domSelection = window.getSelection();
+        if (domSelection && domSelection.rangeCount > 0) {
+            text = domSelection.toString().trim();
+        }
+    }
+    return text;
+}
+
 /**
  * 將布爾表達式轉換為 Obsidian 原生搜索語法
  * 注意：這個全局函數同時被 buildNativeSearchQuery 和類方法調用
@@ -4840,7 +4855,7 @@ class SearchResultView extends ItemView {
 
 // ==================== 插件設置 ====================
 const DEFAULT_SETTINGS = {
-    version: "2.5.1",  // 主版本.次版本.修訂版本。版本號，用於數據遷移
+    version: "2.5.2",  // 主版本.次版本.修訂版本。版本號，用於數據遷移
 
     enableBooleanQuery: false,  // 布爾查詢默認值
     enableHtmlTagIgnore: false,     // 無視標籤默認值
@@ -5527,12 +5542,12 @@ class CustomSearchPlugin extends Plugin {
                         .setIcon("lucide-text-search")
                         .onClick(async () => {
                             // 獲取選中文本（可能為空）
-                            const selectedText = editor.getSelection().trim();
+                            const selectedText = getSelectedText(editor);
                             await this.handleSearch(editor);
                         });
                 });
 
-                const selectedText = editor.getSelection().trim();
+                const selectedText = getSelectedText().trim();
                 if (selectedText) {
                     menu.addItem((item) => {
                         item
@@ -9637,7 +9652,7 @@ T44n1851_大乘義章\\d+\\.md
     
     async handleSearch(editor) {
         this.prewarmAbort = true;  // 中止正在跑的預熱
-        const selectedText = editor.getSelection().trim();
+        const selectedText = getSelectedText().trim();
         // 如果有選中文本，複製到剪貼板（方便用戶粘貼）
         if (selectedText) {
             await navigator.clipboard.writeText(selectedText);
@@ -9651,7 +9666,7 @@ T44n1851_大乘義章\\d+\\.md
     
     async quickPresetSearch(editor) {
         this.prewarmAbort = true;  // 中止正在跑的預熱
-        const selectedText = editor.getSelection().trim();
+        const selectedText = getSelectedText().trim();
         if (!selectedText) {
             new Notice("未選中文本，直接打開搜索面板");
             await this.handleSearch(editor);
