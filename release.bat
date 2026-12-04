@@ -7,6 +7,11 @@ echo       Obsidian 插件 GitHub 自動發布
 echo ==========================================
 echo.
 
+:: 自動確保本地腳本與個人配置不會被 Git 追蹤
+findstr /x /c:"release.bat" .gitignore >nul 2>&1 || echo release.bat>>.gitignore
+findstr /x /c:"data.json" .gitignore >nul 2>&1 || echo data.json>>.gitignore
+findstr /x /c:"custom-search--ob.lnk" .gitignore >nul 2>&1 || custom-search--ob.lnk>>.gitignore
+
 :: 1. 檢查當前 Git 狀態
 git status -s
 echo.
