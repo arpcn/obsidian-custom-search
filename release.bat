@@ -39,8 +39,16 @@ if not "%VERSION%"=="" (
     echo [3/4] 跳過建立版本標籤...
 )
 
+echo.
+:: 3. 讓用戶自行決定是否先拉取遠端更新
+set /p NEED_PULL="推送前是否需要先拉取遠端更新 (git pull --rebase)？[y/N，直接按 Enter 跳過]: "
+if /i "%NEED_PULL%"=="y" (
+    echo 正在拉取遠端更新...
+    git pull --rebase origin main
+)
+
 echo [4/4] 正在推送到遠端倉庫 (git push)...
-git push
+git push origin main
 if not "%VERSION%"=="" (
     git push origin %VERSION%
 )
