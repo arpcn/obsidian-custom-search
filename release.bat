@@ -42,7 +42,6 @@ if not "%VERSION%"=="" (
 )
 
 echo.
-:: 3. 選擇推送方式
 echo   [A] 請選擇推送方式 
 echo   [1] 直接正常推送 (默認，直接按 Enter)
 echo   [2] 先拉取遠端再推送 (git pull --rebase)
