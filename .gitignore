@@ -1,2 +1,4 @@
 node_modules/
 *.log
+release.bat
+custom-search--ob
