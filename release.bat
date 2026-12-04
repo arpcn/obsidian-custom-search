@@ -34,23 +34,31 @@ git commit -m "%MSG%"
 if not "%VERSION%"=="" (
     echo [3/4] 正在建立版本標籤 %VERSION%...
     :: 注意：Obsidian 插件規範的 Tag 通常不帶 'v'（如 2.5.2），若你習慣帶 v 可改為 v%VERSION%
-    git tag -a %VERSION% -m "%MSG%"
+    git tag -f -a %VERSION% -m "%MSG%"
 ) else (
     echo [3/4] 跳過建立版本標籤...
 )
 
 echo.
-:: 3. 讓用戶自行決定是否先拉取遠端更新
-set /p NEED_PULL="推送前是否需要先拉取遠端更新 (git pull --rebase)？[y/N，直接按 Enter 跳過]: "
-if /i "%NEED_PULL%"=="y" (
-    echo 正在拉取遠端更新...
-    git pull --rebase origin main
-)
+:: 3. 選擇推送方式
+echo 請選擇推送方式：
+echo   [1] 直接正常推送 (默認，直接按 Enter)
+echo   [2] 先拉取遠端再推送 (git pull --rebase)
+echo   [3] 強制以本機覆蓋遠端 (git push -f，謹慎使用)
+set /p PUSH_MODE="請輸入選項 [1/2/3]: "
 
-echo [4/4] 正在推送到遠端倉庫 (git push)...
-git push origin main
-if not "%VERSION%"=="" (
-    git push origin %VERSION%
+echo.
+echo [4/4] 正在推送到遠端倉庫...
+if "%PUSH_MODE%"=="2" (
+    git pull --rebase origin main
+    git push origin main
+    if not "%VERSION%"=="" git push origin %VERSION%
+) else if "%PUSH_MODE%"=="3" (
+    git push -f origin main
+    if not "%VERSION%"=="" git push -f origin %VERSION%
+) else (
+    git push origin main
+    if not "%VERSION%"=="" git push origin %VERSION%
 )
 
 echo.
