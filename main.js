@@ -6,6 +6,20 @@
 // 4. 搜索歷史記錄與導航（快捷鍵 Ctrl+←/→）
 // 5. 原生搜索框查詢生成與執行
 
+// ==================== 設計取向 / 修改前請先讀 ====================
+// 優先考慮對象：Windows 桌面端、大型 Markdown 資料庫的檢索使用者
+//               （預設配置面向佛典、藏文、梵文轉寫等文獻）。
+// 優先級：桌面端穩定 > 配置資料不丟失 > 其餘一切。
+//         行動端 / macOS / Linux / 跨平台相容 / 程式碼整潔度，皆不在考量範圍。
+// 失敗策略：配置層（讀取、版本備份）異常時一律硬阻斷——已提示使用者並中斷載入，
+//           不降級、不寫盤、不謊報狀態；故兩處 catch 後不再設守衛，請勿補回降級邏輯。
+// 防禦性調整（2026-12-06，純失敗路徑加固，不新增功能、不影響正常搜尋）：
+//   loadData 讀取失敗 / 備份寫入失敗 → Notice + console.error + throw；
+//   backupPath 僅於寫入成功後賦值；預熱 timer 註冊卸載清理。
+// 請勿變動：showBackupModal 中 child_process + start 開啟備份檔的寫法（桌面端正常），
+//           亦勿替換為官方 d.ts 未宣告的 API（如 openWithDefaultApp）。
+// ================================================================
+
 const { Plugin, ItemView, Notice, TFile, PluginSettingTab, Setting, MarkdownRenderer, Modal, Menu } = require('obsidian');
 
 const VIEW_TYPE_SEARCH_RESULT = "custom-search-result-view";
@@ -5591,9 +5605,15 @@ class CustomSearchPlugin extends Plugin {
         this.prewarmAbort = false;
         this.prewarmDone = false;
         // 觸發點 A：啟動後 2 分鐘
-        setTimeout(() => {
-            this.tryPrewarmByStartup();
+        // 保存 timer 並註冊卸載清理：插件在 2 分鐘內被禁用/重載時，
+        // 不再觸發回調去訪問已失效的 app / settings
+        const prewarmTimer = setTimeout(() => {
+            this.tryPrewarmByStartup().catch(e => console.error("[custom-search] 預熱失敗:", e));
         }, 120000);
+        this.register(() => {
+            clearTimeout(prewarmTimer);
+            this.prewarmAbort = true;   // 讓已啟動的預熱盡快自行中止（runPrewarm / prewarmOneHistory 已有檢查點）
+        });
         // ===== 預熱初始化結束 =====
 
     }
@@ -5612,8 +5632,24 @@ class CustomSearchPlugin extends Plugin {
 
     // 配置重置
     async loadSettings() {
-        // 讀取當前配置
-        const loadedData = await this.loadData();
+        // 配置文件路徑（讀取失敗與備份失敗的提示都需要用到，故提前定義）
+        const configPath = `${this.app.vault.configDir}/plugins/custom-search/data.json`;
+
+        // 讀取當前配置。讀取失敗（如 data.json 損壞）時不降級、不寫盤，直接中斷加載，
+        // 以免覆蓋用戶的原始文件
+        let loadedData = null;
+        try {
+            loadedData = await this.loadData();
+        } catch (e) {
+            const msg = `[custom-search] 配置文件讀取失敗，已停止加載以保護原文件。\n`
+                + `路徑：${configPath}\n`
+                + `請檢查磁盤空間與 .obsidian 目錄權限後重啟插件；若需臨時使用，可手動將 data.json 重命名為 .bak，插件會以默認配置啟動。`;
+            console.error("[custom-search] 配置文件讀取失敗:", e);
+            new Notice(msg, 10000);
+            // 已向用戶提示並主動中斷加載，原配置未改動；此處不再設後續守衛
+            throw new Error(msg);
+        }
+
         const oldVersion = loadedData?.version || "0.0.0";
         const currentVersion = DEFAULT_SETTINGS.version;
 
@@ -5621,22 +5657,30 @@ class CustomSearchPlugin extends Plugin {
         const isMajorMinorMatch = this.isMajorMinorMatch(oldVersion, currentVersion);
         
         let backupPath = null;
-        const configPath = `${this.app.vault.configDir}/plugins/custom-search/data.json`;
 
         // 如果有配置且主/次版本不匹配，進行備份重置
         if (!isMajorMinorMatch && loadedData && Object.keys(loadedData).length > 0) {
+            // 備份失敗同樣不降級、不寫盤、不彈「已備份」視窗，直接中斷加載。
+            // 成功後才把路徑賦給 backupPath，避免失敗時彈窗謊報備份。
             try {
                 const adapter = this.app.vault.adapter;
                 const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-                backupPath = `${configPath}.backup.v${oldVersion}.${timestamp}.json`;
+                const candidate = `${configPath}.backup.v${oldVersion}.${timestamp}.json`;
                 const originalContent = JSON.stringify(loadedData, null, 2);
-                await adapter.write(backupPath, originalContent);
+                await adapter.write(candidate, originalContent);
+                backupPath = candidate;
                 console.log(`[custom-search] 版本不匹配備份已保存至: ${backupPath}`);
             } catch (e) {
+                const msg = `[custom-search] 版本更新備份失敗，已停止加載以保護原配置。\n`
+                    + `路徑：${configPath}\n`
+                    + `原配置未被修改、未執行重置。請檢查磁盤空間與 .obsidian 目錄權限後重啟插件；若需臨時使用，可手動將 data.json 重命名為 .bak，插件會以默認配置啟動。`;
                 console.error("[custom-search] 備份配置失敗:", e);
+                new Notice(msg, 10000);
+                // 已向用戶提示並主動中斷加載，原配置未改動；此處不再設後續守衛
+                throw new Error(msg);
             }
 
-            // 重置為默認配置
+            // 重置為默認配置（僅備份成功後才會走到這裡）
             this.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
             await this.saveSettings();
             
@@ -5740,6 +5784,13 @@ class CustomSearchPlugin extends Plugin {
                     const fullPath = adapter.getFullPath(configFullPath);
                     require('child_process').exec(`start "" "${fullPath}"`);
                 };
+
+                // 非 Windows 平台上 start 命令無效（按鈕無反應且不顯示錯誤），
+                // 故僅在此處說明替代方式；不改動按鈕實作，Windows 行為完全不變。
+                contentEl.createEl('div', {
+                    text: '💡 「打開」按鈕僅在 Windows 有效；macOS / Linux 請依上方「📁 備份文件路徑」手動打開備份檔案。',
+                    attr: { style: 'font-size: 12px; color: var(--text-muted); margin: 12px 0 0 0; line-height: 1.6;' }
+                });
 
                 contentEl.createEl('div', {
                     attr: { style: 'font-size: 12px; color: var(--text-muted); margin: 16px 0 12px 0; line-height: 1.6;' }
