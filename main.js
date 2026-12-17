@@ -7,16 +7,16 @@
 // 5. 原生搜索框查詢生成與執行
 
 // ==================== 設計取向 / 修改前請先讀 ====================
-// 優先考慮對象：Windows 桌面端、大型 Markdown 資料庫的檢索使用者
-//               （預設配置面向佛典、藏文、梵文轉寫等文獻）。
-// 優先級：桌面端穩定 > 配置資料不丟失 > 其餘一切。
-//         行動端 / macOS / Linux / 跨平台相容 / 程式碼整潔度，皆不在考量範圍。
-// 失敗策略：配置層（讀取、版本備份）異常時一律硬阻斷——已提示使用者並中斷載入，
+// 優先考慮對象：Windows 桌面端、大型 Markdown 數據庫的檢索用戶
+//               （默認配置面向佛典、藏文、梵文轉寫等文獻）。
+// 優先級：桌面端穩定 > 配置數據不丟失 > 其餘一切。
+//         行動端 / macOS / Linux / 跨平台兼容 / 代碼整潔度，皆不在考量範圍。
+// 失敗策略：配置層（讀取、版本備份）異常時一律硬阻斷——已提示用戶並中斷加載，
 //           不降級、不寫盤、不謊報狀態；故兩處 catch 後不再設守衛，請勿補回降級邏輯。
-// 防禦性調整（2026-12-06，純失敗路徑加固，不新增功能、不影響正常搜尋）：
+// 防禦性調整（2026-12-06，純失敗路徑加固，不新增功能、不影響正常搜索）：
 //   loadData 讀取失敗 / 備份寫入失敗 → Notice + console.error + throw；
 //   backupPath 僅於寫入成功後賦值；預熱 timer 註冊卸載清理。
-// 請勿變動：showBackupModal 中 child_process + start 開啟備份檔的寫法（桌面端正常），
+// 請勿變動：showBackupModal 中 child_process + start 開啟備份文件的寫法（桌面端正常），
 //           亦勿替換為官方 d.ts 未宣告的 API（如 openWithDefaultApp）。
 // ================================================================
 
@@ -409,7 +409,7 @@ function buildNativeSearchQuery(searchText, fileNamePatterns, isPreset, isBoolea
     let includePatterns, excludePatterns;
     
     if (isPreset) {
-        // 預設模式：需要解析排除模式
+        // 默認模式：需要解析排除模式
         // 將正則數組轉換為文本格式再解析
         const patternsText = fileNamePatterns.map(p => p.source).join('\n');
         const parsed = parsePatternsWithExcludes(patternsText);
@@ -740,7 +740,7 @@ class ResultSorter {
     }
 }
 
-// ==================== 結果視圖（右側邊欄）- 支援高亮和精準跳轉 ====================
+// ==================== 結果視圖（右側邊欄）- 支持高亮和精準跳轉 ====================
 function highlightText(text, searchText, isRegex, pluginSettings) {
     if (!searchText) return text;
     const keywordBg = pluginSettings?.colors?.keywordBg || "var(--text-highlight-bg)";
@@ -923,7 +923,7 @@ class SearchResultView extends ItemView {
         this.currentPatterns = []; // 當前搜索範圍對應的模式數組
         this.currentRangeDisplay = ""; // 當前搜索的範圍顯示文字
         this.currentPatternsText = ""; // 當前搜索的原始模式文本（用於保存歷史）
-        this.currentIsPreset = false; // 當前是否為預設範圍搜索
+        this.currentIsPreset = false; // 當前是否為默認範圍搜索
         this.currentRangeRef = null; // 當前搜索的範圍引用（用於重新打開面板）
         this.enableDiacriticIgnore = false;
         this.enableHtmlTagIgnore = false;
@@ -1157,7 +1157,7 @@ class SearchResultView extends ItemView {
         const container = this.containerEl.children[1];
         if (!container) return;
 
-        // 保存當前視窗最頂部顯示的條目標記（使用文件路徑 + 文件內偏移）
+        // 保存當前窗口最頂部顯示的條目標記（使用文件路徑 + 文件內偏移）
         const scrollArea = container.querySelector('.custom-search-scroll-area');
         let topItemMarker = null;  // { filePath, offsetInFile, globalIndex }
         if (scrollArea) {
@@ -2277,7 +2277,7 @@ class SearchResultView extends ItemView {
                     if (success) {
                         // 聚焦到對話框
                         existingDialog.focus();
-                        new Notice("✅ 已載入當前搜索設置到對話框");
+                        new Notice("✅ 已加載當前搜索設置到對話框");
                     } else {
                         new Notice("⚠️ 更新對話框失敗，將打開新對話框");
                         // 降級：打開新對話框
@@ -2578,7 +2578,7 @@ class SearchResultView extends ItemView {
         // 監聽 hoverZone 區域的鼠標離開（包括 « 按鈕和 ABC 按鈕）
         hoverZone.addEventListener("mouseleave", hideButtons);
         
-        // 儲存清理函數的引用，以便在刷新時清理（可選）
+        // 保存清理函數的引用，以便在刷新時清理（可選）
         this._cleanupFns = this._cleanupFns || [];
         this._cleanupFns.push(() => {
             hoverZone.removeEventListener("mouseenter", showButtons);
@@ -2677,7 +2677,7 @@ class SearchResultView extends ItemView {
         // 監聽 hoverZone 區域的鼠標離開
         hoverZone.addEventListener("mouseleave", hideButtons);
         
-        // 儲存清理函數的引用
+        // 保存清理函數的引用
         this._cleanupFns = this._cleanupFns || [];
         this._cleanupFns.push(() => {
             hoverZone.removeEventListener("mouseenter", showButtons);
@@ -3552,10 +3552,10 @@ class SearchResultView extends ItemView {
         let rangeDisplay = null;
         
         if (rangeRef.type === "default") {
-            // 使用插件默認預設範圍
+            // 使用插件默認默認範圍
             patternsToUse = [];
             isPreset = true;
-            rangeDisplay = "預設";
+            rangeDisplay = "默認";
         }
         else if (rangeRef.type === "group" && !rangeRef.patternsText) {
             // 直接使用文件組（動態加載）
@@ -4343,7 +4343,7 @@ class SearchResultView extends ItemView {
         this.currentSearchText = searchText;
         this.currentPatterns = patternsArray; // 保存模式數組
         this.currentPatternsText = patternsText; // 保存原始模式文本
-        this.currentIsPreset = isPreset; // 保存是否為預設範圍
+        this.currentIsPreset = isPreset; // 保存是否為默認範圍
         this.currentRangeDisplay = rangeDisplay; // 保存範圍顯示文字
         this.currentRangeRef = rangeRef; // 保存範圍引用
         this.enableDiacriticIgnore = enableDiacriticIgnore;
@@ -5499,7 +5499,7 @@ class HandwriteQueryModal extends Modal {
 // ==================== 主插件類 ====================
 class CustomSearchPlugin extends Plugin {
     async onload() {
-        console.log("載入custom-search插件");
+        console.log("加載custom-search插件");
         this.currentModal = null;
         this.currentResultView = null;
 
@@ -5530,7 +5530,7 @@ class CustomSearchPlugin extends Plugin {
 
         this.addCommand({
             id: "custom-search-quick-preset",
-            name: "快速預設範圍搜索",
+            name: "快速默認範圍搜索",
             editorCallback: (editor) => this.quickPresetSearch(editor)
         });
 
@@ -5566,10 +5566,10 @@ class CustomSearchPlugin extends Plugin {
                     menu.addItem((item) => {
                         item
                             .setSection("view")
-                            .setTitle("預設範圍快搜Ctrl+Alt+I")
+                            .setTitle("默認範圍快搜Ctrl+Alt+I")
                             .setIcon("lucide-search-check")
                             .onClick(async () => {
-                                // 調用已有的快速預設搜索命令
+                                // 調用已有的快速默認搜索命令
                                 await this.quickPresetSearch(editor);
                             });
                     });
@@ -5605,7 +5605,7 @@ class CustomSearchPlugin extends Plugin {
         this.prewarmAbort = false;
         this.prewarmDone = false;
         // 觸發點 A：啟動後 2 分鐘
-        // 保存 timer 並註冊卸載清理：插件在 2 分鐘內被禁用/重載時，
+        // 保存 timer 並註冊卸載清理：插件在 2 分鐘內被禁用/重新加載時，
         // 不再觸發回調去訪問已失效的 app / settings
         const prewarmTimer = setTimeout(() => {
             this.tryPrewarmByStartup().catch(e => console.error("[custom-search] 預熱失敗:", e));
@@ -5660,7 +5660,7 @@ class CustomSearchPlugin extends Plugin {
 
         // 如果有配置且主/次版本不匹配，進行備份重置
         if (!isMajorMinorMatch && loadedData && Object.keys(loadedData).length > 0) {
-            // 備份失敗同樣不降級、不寫盤、不彈「已備份」視窗，直接中斷加載。
+            // 備份失敗同樣不降級、不寫盤、不彈「已備份」窗口，直接中斷加載。
             // 成功後才把路徑賦給 backupPath，避免失敗時彈窗謊報備份。
             try {
                 const adapter = this.app.vault.adapter;
@@ -5788,7 +5788,7 @@ class CustomSearchPlugin extends Plugin {
                 // 非 Windows 平台上 start 命令無效（按鈕無反應且不顯示錯誤），
                 // 故僅在此處說明替代方式；不改動按鈕實作，Windows 行為完全不變。
                 contentEl.createEl('div', {
-                    text: '💡 「打開」按鈕僅在 Windows 有效；macOS / Linux 請依上方「📁 備份文件路徑」手動打開備份檔案。',
+                    text: '💡 「打開」按鈕僅在 Windows 有效；macOS / Linux 請依上方「📁 備份文件路徑」手動打開備份文件。',
                     attr: { style: 'font-size: 12px; color: var(--text-muted); margin: 12px 0 0 0; line-height: 1.6;' }
                 });
 
@@ -6070,7 +6070,7 @@ class CustomSearchPlugin extends Plugin {
                 return true;
             });
         } else if (mode === 'exclude-first') {
-            // 先排除，再選取包含
+            // 先排除，再選擇包含
             const afterExclude = allFiles.filter(file => {
                 for (const info of excludePatternsInfo) {
                     const target = info.isPathPattern ? file.path : file.name;
@@ -6090,7 +6090,7 @@ class CustomSearchPlugin extends Plugin {
                 return false;
             });
         } else if (mode === 'exclude-last') {
-            // 先選取包含，再從中排除
+            // 先選擇包含，再從中排除
             const afterInclude = allFiles.filter(file => {
                 for (const info of includePatternsInfo) {
                     const target = info.isPathPattern ? file.path : file.name;
@@ -6496,7 +6496,7 @@ class CustomSearchPlugin extends Plugin {
         // 使用新的解析函數獲取包含排除信息的對象
         let patternsForSearch;
         if (isPreset) {
-            // 預設範圍：每次動態解析（確保設置修改後立即生效）
+            // 默認範圍：每次動態解析（確保設置修改後立即生效）
             const defaultPatternsText = (this.settings.defaultFilePatterns || []).join('\n');
             patternsForSearch = parsePatternsWithExcludes(defaultPatternsText);
         } else {
@@ -6651,7 +6651,7 @@ class CustomSearchPlugin extends Plugin {
 
         // 如果未找到任何匹配文件，依然保存這次的搜索條件到歷史記錄，並更新側邊欄為 0 結果
         if (searchResult === null) {
-            let emptyStatsText = rangeDisplay ? `${rangeDisplay} | 文件：0` : (isPreset ? `預設 | 文件：0` : `自定義（${patternsForSearch.includePatterns.length + patternsForSearch.excludePatterns.length}個模式） | 文件：0`);
+            let emptyStatsText = rangeDisplay ? `${rangeDisplay} | 文件：0` : (isPreset ? `默認 | 文件：0` : `自定義（${patternsForSearch.includePatterns.length + patternsForSearch.excludePatterns.length}個模式） | 文件：0`);
             let emptyPatternsText = isPreset ? (Array.isArray(fileNamePatterns) ? fileNamePatterns.map(p => p.source).join('\n') : fileNamePatterns) : fileNamePatterns;
             const view = await this.activateResultView();
             if (view) {
@@ -6663,12 +6663,12 @@ class CustomSearchPlugin extends Plugin {
             return false;
         }
         
-        // 構建統計字串
+        // 構建統計字符串
         let statsText = "";
         if (rangeDisplay) {
             statsText = `${rangeDisplay} | 文件：${searchResult.targetFilesCount}`;
         } else if (isPreset) {
-            statsText = `預設 | 文件：${searchResult.targetFilesCount}`;
+            statsText = `默認 | 文件：${searchResult.targetFilesCount}`;
         } else {
             statsText = `自定義（${patternsForSearch.includePatterns.length + patternsForSearch.excludePatterns.length}個模式） | 文件：${searchResult.targetFilesCount}`;
         }
@@ -6679,7 +6679,7 @@ class CustomSearchPlugin extends Plugin {
         // 生成 patternsText（用於保存歷史）
         let patternsText = "";
         if (isPreset) {
-            // 如果是預設範圍，嘗試獲取原始模式文本
+            // 如果是默認範圍，嘗試獲取原始模式文本
             if (Array.isArray(fileNamePatterns)) {
                 patternsText = fileNamePatterns.map(p => p.source).join('\n');
             } else {
@@ -6751,7 +6751,7 @@ class CustomSearchPlugin extends Plugin {
     }
 
     executeNativeSearchWithPatterns(searchText, fileNamePatterns, isPreset, isBooleanQuery = false) {
-        // 如果是預設模式且 fileNamePatterns 為空，從設置中讀取默認模式
+        // 如果是默認模式且 fileNamePatterns 為空，從設置中讀取默認模式
         let patternsToUse = fileNamePatterns;
         if (isPreset && (!fileNamePatterns || fileNamePatterns.length === 0)) {
             patternsToUse = this.filePatterns;  // 使用插件加載的默認模式
@@ -6807,7 +6807,7 @@ class CustomSearchPlugin extends Plugin {
         let restoreRangeRef = rangeRef;
         
         if (rangeRef.type === "default") {
-            // 預設範圍：不需要 patterns 文本
+            // 默認範圍：不需要 patterns 文本
             patternsTextToRestore = "";
             prefillAsMultiLine = false;
         } else if (rangeRef.type === "group" && !rangeRef.patternsText) {
@@ -6944,7 +6944,7 @@ class CustomSearchPlugin extends Plugin {
 
         // 4. 根據 rangeRef 類型更新編輯區和自定義範圍狀態
         if (rangeRef.type === "default") {
-            // 預設範圍：清空編輯區，收起多行模式，清除自定義範圍狀態
+            // 默認範圍：清空編輯區，收起多行模式，清除自定義範圍狀態
             singleLineInput.value = '';
             multiLineTextarea.value = '';
             
@@ -7091,7 +7091,7 @@ class CustomSearchPlugin extends Plugin {
         let rangePreview = "";
         
         if (rangeRef.type === "default") {
-            rangePreview = "預設";
+            rangePreview = "默認";
         } else if (rangeRef.type === "group" && !rangeRef.patternsText) {
             rangePreview = `組：${rangeRef.name}`;
         } else if (rangeRef.type === "group" && rangeRef.patternsText) {
@@ -7146,9 +7146,9 @@ class CustomSearchPlugin extends Plugin {
             
             // 檢查是否有從歷史傳入的 restoreRangeRef（用於歷史打開時恢復 📌 狀態）
             if (restoreRangeRef) {
-                // 處理 default 類型（預設範圍）
+                // 處理 default 類型（默認範圍）
                 if (restoreRangeRef.type === 'default') {
-                    // 預設範圍：清空編輯區內容，收起多行模式，清除自定義範圍狀態
+                    // 默認範圍：清空編輯區內容，收起多行模式，清除自定義範圍狀態
                     this._restoreToDefaultRange = true;
                     // 清除待處理的範圍信息
                     this.pendingRangeInfo = null;
@@ -7793,7 +7793,7 @@ class CustomSearchPlugin extends Plugin {
                 // 更新高亮狀態（自定義範圍有內容）
                 updateButtonHighlight();
                 
-                new Notice(`✅ 已載入「${rangeName}」(${rangeType})，可繼續編輯`);
+                new Notice(`✅ 已加載「${rangeName}」(${rangeType})，可繼續編輯`);
                 return true;
             };
 
@@ -8107,7 +8107,7 @@ T44n1851_大乘義章\\d+\\.md
                 // 清除臨時存儲
                 delete this._restorePatternsText;
             }
-            // 如果是從歷史恢復預設範圍（需要清空編輯區並收起）
+            // 如果是從歷史恢復默認範圍（需要清空編輯區並收起）
             else if (this._restoreToDefaultRange) {
                 // 清空編輯區
                 singleLineInput.value = '';
@@ -8119,7 +8119,7 @@ T44n1851_大乘義章\\d+\\.md
                     multiLineTextarea.style.display = 'none';
                     singleLineInput.style.display = 'block';
                 }
-                // 清除預設範圍恢復標記
+                // 清除默認範圍恢復標記
                 delete this._restoreToDefaultRange;
             }
             else {
@@ -8727,7 +8727,7 @@ T44n1851_大乘義章\\d+\\.md
                     // 預定範圍模式：使用默認預定範圍生成查詢
                     const defaultPatterns = this.settings.defaultFilePatterns;
                     if (defaultPatterns && defaultPatterns.length > 0) {
-                        // 將字符串模式轉換為正則數組（與預設模式一致）
+                        // 將字符串模式轉換為正則數組（與默認模式一致）
                         const patternsArray = defaultPatterns.map(p => {
                             try {
                                 return new RegExp(p);
@@ -8889,7 +8889,7 @@ T44n1851_大乘義章\\d+\\.md
             
             const defaultRangeDesc = document.createElement('p');
             defaultRangeDesc.style.cssText = `font-size: 12px; color: var(--text-muted); margin-bottom: 12px;`;
-            defaultRangeDesc.textContent = '每行一個正則表達式，用於匹配文件名或路徑。「預定範圍」和「快速預設範圍搜索」將默認使用這些初始模式。';
+            defaultRangeDesc.textContent = '每行一個正則表達式，用於匹配文件名或路徑。「預定範圍」和「快速默認範圍搜索」將默認使用這些初始模式。';
             defaultRangeContent.appendChild(defaultRangeDesc);
 
             const defaultRangeTextarea = document.createElement('textarea');
@@ -9724,7 +9724,7 @@ T44n1851_大乘義章\\d+\\.md
             return;
         }
         await navigator.clipboard.writeText(selectedText);
-        // 快速預設搜索使用默認範圍
+        // 快速默認搜索使用默認範圍
         const rangeRef = { type: "default", name: null, patternsText: null };
         // 讀取全局設置中的默認值
         const isBooleanQuery = this.settings.enableBooleanQuery || false;
@@ -9889,7 +9889,7 @@ T44n1851_大乘義章\\d+\\.md
 
             if (!contentRegex) return 'invalid';
 
-            // 獲取目標檔案（復用 searchInFiles 的檔案過濾邏輯精簡版）
+            // 獲取目標文件（復用 searchInFiles 的文件過濾邏輯精簡版）
             const allFiles = this.app.vault.getMarkdownFiles();
             const includeInfo = patternsForSearch.includePatterns.map(p => ({
                 regex: p,
@@ -9952,7 +9952,7 @@ T44n1851_大乘義章\\d+\\.md
 
             if (targetFiles.length === 0) return 'invalid';
 
-            // 掃描檔案
+            // 掃描文件
             for (const file of targetFiles) {
                 if (this.prewarmAbort) return hasMatch ? 'valid' : 'invalid';
                 if (performance.now() > deadline) return 'valid';  // 跑到 2 秒，視為有效
@@ -9961,7 +9961,7 @@ T44n1851_大乘義章\\d+\\.md
                 try {
                     content = await this.app.vault.read(file);
                 } catch (e) {
-                    continue;  // 讀檔失敗，跳過
+                    continue;  // 讀取文件失敗，跳過
                 }
                 const lines = content.split('\n');
                 for (const line of lines) {
@@ -9977,7 +9977,7 @@ T44n1851_大乘義章\\d+\\.md
                 if (performance.now() > deadline) return 'valid';
             }
 
-            // 掃完所有檔案
+            // 掃完所有文件
             if (hasMatch) return 'valid';
             // 未命中且未到 2 秒 → invalid（讓上層換下一條）
             if (performance.now() < deadline) return 'invalid';
@@ -10240,7 +10240,7 @@ class CustomSearchSettingTab extends PluginSettingTab {
         // 默認文件模式設置
         searchPanel.createEl("h3", { text: "默認搜索範圍（初始預定範圍）", attr: { style: "margin-top: 20px;" } });
         searchPanel.createEl("p", { 
-            text: "每行一個正則表達式，用於匹配文件名或路徑。\"預定範圍\"和\"快速預設範圍搜索\"將使用這些模式。",
+            text: "每行一個正則表達式，用於匹配文件名或路徑。\"預定範圍\"和\"快速默認範圍搜索\"將使用這些模式。",
             attr: { style: "font-size: 12px; color: var(--text-muted); margin-bottom: 10px;" }
         });
 
@@ -10871,7 +10871,7 @@ class CustomSearchSettingTab extends PluginSettingTab {
                     attr: { style: "display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--background-modifier-border); font-size: 12px;" }
                 });
                 
-                const displayText = `${item.searchText.length > 40 ? item.searchText.substring(0, 37) + "..." : item.searchText} | ${item.rangeDisplay || (item.isPreset ? "預設" : "自定義")}`;
+                const displayText = `${item.searchText.length > 40 ? item.searchText.substring(0, 37) + "..." : item.searchText} | ${item.rangeDisplay || (item.isPreset ? "默認" : "自定義")}`;
                 row.createEl("span", { text: displayText, attr: { style: "font-family: monospace; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" } });
                 
                 const deleteBtn = row.createEl("button", {
@@ -11093,7 +11093,7 @@ class CustomSearchSettingTab extends PluginSettingTab {
 
         const commandList = [
             { name: "搜索面板", hasContextMenu: true, description: "打開搜索模式對話框" },
-            { name: "快速預設範圍搜索", hasContextMenu: true, description: "選中文本後，使用默認範圍快速搜索" },
+            { name: "快速默認範圍搜索", hasContextMenu: true, description: "選中文本後，使用默認範圍快速搜索" },
             { name: "打開結果面板", hasContextMenu: false, description: "打開或聚焦搜索結果側邊欄" },
             { name: "管理文件組/組合", hasContextMenu: false, description: "管理自定義的文件組和組合" }
         ];
@@ -11154,7 +11154,7 @@ class CustomSearchSettingTab extends PluginSettingTab {
             <strong>✍️ 手寫查詢：手動編輯 vs 輔助編輯</strong><br>
             <strong>兩者相互獨立：</strong>切換選項卡不會同步或覆蓋對方內容，提交時以「當前可見標籤」的內容為準。<br>
             <strong>唯一的貫通點：</strong>在「輔助編輯」填好條件後，點「✍️ 轉入編輯」才會把生成的查詢串寫入「手動編輯」區，並自動切換過去。<br>
-            <strong>為什麼只做單向（輔助→手動）：</strong>輔助編輯是「結構化條件 → 扁平查詢串」的有損轉換（修飾符作用域、括號分組、多行 AND/OR 邊界等資訊在生成後無法可靠還原），反向解析容易誤改用戶手寫的查詢，因此不做「手動→輔助」的導入。
+            <strong>為什麼只做單向（輔助→手動）：</strong>輔助編輯是「結構化條件 → 扁平查詢串」的有損轉換（修飾符作用域、括號分組、多行 AND/OR 邊界等信息在生成後無法可靠還原），反向解析容易誤改用戶手寫的查詢，因此不做「手動→輔助」的導入。
         `;
 
         // GitHub 鏈接
